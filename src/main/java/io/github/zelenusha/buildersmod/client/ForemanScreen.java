@@ -11,7 +11,7 @@ import net.minecraft.network.chat.Component;
 final class ForemanScreen extends Screen {
     private static final int WIDTH = 316;
     private static final int HEIGHT = 227;
-    private final ContractNetwork.Panel panel;
+    final ContractNetwork.Panel panel;
     private int selected;
     private int detailOffset;
     private Detail detail = Detail.MATERIALS;
@@ -22,6 +22,12 @@ final class ForemanScreen extends Screen {
     ForemanScreen(ContractNetwork.Panel panel) {
         super(Component.literal(panel.dialogue() ? "Прораб" : "Заказы строительной конторы"));
         this.panel = panel;
+        for (int index = 0; index < panel.cards().size(); index++) {
+            if (isActiveConstruction(panel.cards().get(index))) {
+                selected = index;
+                break;
+            }
+        }
     }
 
     @Override

@@ -576,6 +576,10 @@ public final class ContractEvents {
     }
 
     private static void show(ServerPlayer player, UUID foreman, boolean dialogue, String feedback) {
+        ContractNetwork.sendPanel(player, panel(player, foreman, dialogue, feedback));
+    }
+
+    static ContractNetwork.Panel panel(ServerPlayer player, UUID foreman, boolean dialogue, String feedback) {
         ContractData data = ContractData.get(player.server);
         ContractData.Account account = data.account(player.getUUID());
         ContractData.Accepted order = account.active;
@@ -596,34 +600,33 @@ public final class ContractEvents {
             if (site != null) {
                 OfferFactory.fill(player, data, account);
                 boolean constructionPaused = account.incidents.stream().anyMatch(work -> work.kind().pausesConstruction());
-                boolean anyRoomFits = false;
                 String blockedReason = "Сначала сдай происшествие на стройке";
+                var shown = new ArrayList<ContractData.Accepted>();
+                var fits = new ArrayList<Boolean>();
                 for (ContractData.Accepted offer : account.offers) {
                     if (offer != null && (offer.slot() < 3 || account.incidentOffers[offer.slot() - 3] == null)) {
-                        boolean fits = OfferFactory.bind(site, account, offer) != null;
-                        anyRoomFits |= fits;
-                        String reason = "Нет свободного подходящего проёма";
-                        if (constructionPaused) {
-                            reason = blockedReason;
-                        } else if (account.highestFloor >= ConstructionSite.FLOOR_COUNT) {
-                            reason = "Открыт последний этаж";
-                        }
-                        boolean available = fits && !constructionPaused;
-                        cards.add(card(offer, null, offer.difficulty().duration(), available, false, available ? "" : reason));
+                        shown.add(offer);
+                        fits.add(OfferFactory.bind(site, account, offer) != null);
                     }
                 }
-                if (!anyRoomFits) {
-                    ContractData.Accepted extension = OfferFactory.extension(site, account);
-                    if (extension != null) {
-                        boolean available = !constructionPaused || extension.kind() == ContractData.Kind.STAIRS;
-                        cards.add(card(extension, null, extension.difficulty().duration(), available, false,
-                                available ? "" : blockedReason));
-                    }
+                ContractData.Accepted extension = fits.contains(true) ? null : OfferFactory.extension(site, account);
+                String noSpace = extension != null ? "Нет места на этаже, нужен отдельный заказ"
+                        : account.highestFloor >= ConstructionSite.FLOOR_COUNT ? "Открыт последний этаж" : "Проход перекрыт";
+                for (int index = 0; index < shown.size(); index++) {
+                    var offer = shown.get(index);
+                    boolean available = fits.get(index) && !constructionPaused;
+                    String reason = !fits.get(index) ? noSpace : constructionPaused ? blockedReason : "";
+                    cards.add(card(offer, null, offer.difficulty().duration(), available, false, reason));
+                }
+                if (extension != null) {
+                    boolean available = !constructionPaused || extension.kind() == ContractData.Kind.STAIRS;
+                    cards.add(card(extension, null, extension.difficulty().duration(), available, false,
+                            available ? "" : blockedReason));
                 }
                 for (var yard : account.courtyards) {
-                    boolean fits = !constructionPaused && OfferFactory.canResume(site, yard);
+                    boolean yardFits = !constructionPaused && OfferFactory.canResume(site, yard);
                     String reason = constructionPaused ? blockedReason : "Участок дворика занят";
-                    cards.add(card(yard, null, yard.difficulty().duration(), fits, false, fits ? "" : reason));
+                    cards.add(card(yard, null, yard.difficulty().duration(), yardFits, false, yardFits ? "" : reason));
                 }
             }
             state = cards.stream().anyMatch(ContractNetwork.Card::available)
@@ -642,10 +645,10 @@ public final class ContractEvents {
             }
             cards.sort(java.util.Comparator.comparingInt(card -> card.slot() < 0 ? Integer.MAX_VALUE : card.slot()));
         }
-        ContractNetwork.sendPanel(player, new ContractNetwork.Panel(foreman, dialogue, state, account.unpaid + account.pendingWage,
+        return new ContractNetwork.Panel(foreman, dialogue, state, account.unpaid + account.pendingWage,
                 account.completed, cards, account.failed.size(), account.fines.entries().size(), feedback, account.lastCall,
                 account.incidents.stream().filter(work -> work.kind().pausesConstruction() && account.pausedAt >= 0)
-                        .map(work -> work.kind().title).findFirst().orElse("")));
+                        .map(work -> work.kind().title).findFirst().orElse(""));
     }
 
     private static ContractNetwork.Card incidentCard(int slot, IncidentState.Kind kind, ContractBalance.Difficulty level,
@@ -695,7 +698,7 @@ public final class ContractEvents {
             return new ContractNetwork.Material(group.primary().getDescriptionId(), names, counts[0], counts[1]);
         }).toList();
         var bonus = order.blueprint().bonus().orElse(null);
-        return new ContractNetwork.Card(order.slot(), order.kind().title, order.difficulty().ordinal() + 1,
+        return new ContractNetwork.Card(order.slot(), order.brief().title(), order.difficulty().ordinal() + 1,
                 order.wage(), bonus == null ? 0 : bonus.emeralds(), remaining, available, canBuyTime,
                 check == null ? 0 : check.mismatchCount(), bonus == null ? "" : bonus.block().asItem().getDescriptionId(),
                 check == null ? 0 : check.bonusBlockCount(), bonus == null ? 0 : bonus.exactCount(), materials,
@@ -708,7 +711,7 @@ public final class ContractEvents {
         var first = volumes.get(0);
         int width = first.max().getX() - first.min().getX() + 1;
         int depth = first.max().getZ() - first.min().getZ() + 1;
-        List<String> rows = new ArrayList<>();
+        List<String> rows = new ArrayList<>(order.brief().conditions());
         if (order.kind() == ContractData.Kind.COURTYARD) {
             rows.add("Дворик под открытым верхом");
             rows.add("Пол из земли или дёрна, один ряд ограды");

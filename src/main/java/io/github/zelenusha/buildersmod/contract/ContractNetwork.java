@@ -166,7 +166,7 @@ public final class ContractNetwork {
         }
     }
 
-    private static final String PROTOCOL = "6";
+    private static final String PROTOCOL = "8";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             ResourceLocation.fromNamespaceAndPath(BuildersMod.MOD_ID, "contracts"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 
@@ -224,7 +224,7 @@ public final class ContractNetwork {
     }
 
     static void sync(ServerPlayer player, ContractData.Accepted order, long remaining) {
-        SiteView view = order == null ? new SiteView(null, null, 0) : new SiteView(order.blueprint().encode(), order.kind().title, remaining);
+        SiteView view = order == null ? new SiteView(null, null, 0) : new SiteView(order.blueprint().encode(), order.brief().title(), remaining);
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), view);
     }
 
