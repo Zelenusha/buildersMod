@@ -393,11 +393,8 @@ public final class RoomGenerator {
         for (int floor = 0; floor < heights.size(); floor++) {
             int height = heights.get(floor);
             for (Wall wall : Wall.values()) {
-                if (floor == 0 && wall == Wall.ENTRANCE) {
-                    continue; // FR-89: the lower entrance wall faces the wall of the adjoining room.
-                }
                 int length = wall == Wall.ENTRANCE || wall == Wall.OPPOSITE ? width : depth;
-                int bottom = floor == 0 && doors.contains(wall) ? 3 : 2;
+                int bottom = floor == 0 && (wall == Wall.ENTRANCE || doors.contains(wall)) ? 3 : 2;
                 for (int[] size : GLAZING_SIZES) {
                     if (bottom + size[1] - 1 <= height && length >= size[0]) {
                         candidates.add(new WindowPlace(floor, wall, (length - size[0]) / 2 + 1, bottom, size[0], size[1]));

@@ -376,13 +376,16 @@ final class OfferFactory {
         Map<BlockPos, RoomBlueprint.Requirement> requirements = new LinkedHashMap<>(candidate.requirements());
         Map<BlockPos, BlockState> originals = new LinkedHashMap<>();
         for (BlockPos position : candidate.bounds().positions()) {
+            RoomBlueprint.Requirement expected = requirements.get(position);
+            boolean facesExistingGlazing = expected != null && expected.criterion() == RoomBlueprint.Criterion.WINDOWS
+                    && facesExistingGlazing(site, candidate.bounds(), position);
             if (Math.abs(position.getX()) <= 4 && Math.abs(position.getZ()) <= 4
                     || ConstructionSite.isReservedSiteBlock(position)
-                    || occupied.stream().anyMatch(bounds -> bounds.contains(position))) {
+                    || occupied.stream().anyMatch(bounds -> bounds.contains(position)
+                            && (!bounds.min().equals(bounds.max()) || !facesExistingGlazing))) {
                 return null;
             }
             BlockState state = site.getBlockState(position);
-            RoomBlueprint.Requirement expected = requirements.get(position);
             boolean deck = position.getY() <= lastOpen && position.getY() >= ConstructionSite.START_FLOOR_Y
                     && (position.getY() - ConstructionSite.START_FLOOR_Y) % ConstructionSite.FLOOR_STEP == 0;
             if (state.isAir()) {
@@ -406,6 +409,17 @@ final class OfferFactory {
         }
         return new Placement(RoomBlueprint.of(candidate.bounds(), candidate.interiorVolumes(), requirements, candidate.doors(),
                 candidate.bonus(), candidate.windows()), Map.copyOf(originals));
+    }
+
+    private static boolean facesExistingGlazing(ServerLevel site, RoomBlueprint.Bounds bounds, BlockPos position) {
+        for (Direction face : Direction.Plane.HORIZONTAL) {
+            BlockPos outside = position.relative(face);
+            if (!bounds.contains(outside) && GLAZING.contains(site.getBlockState(outside).getBlock())
+                    && site.isEmptyBlock(outside.relative(face))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     static boolean windowsHaveSpace(ServerLevel site, RoomBlueprint candidate) {

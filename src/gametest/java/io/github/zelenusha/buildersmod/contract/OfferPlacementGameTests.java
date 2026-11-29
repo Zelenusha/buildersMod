@@ -5,12 +5,18 @@ import io.github.zelenusha.buildersmod.blueprint.RoomBlueprint.Criterion;
 import io.github.zelenusha.buildersmod.blueprint.RoomBlueprint.Status;
 import io.github.zelenusha.buildersmod.blueprint.RoomBlueprint.Window;
 import io.github.zelenusha.buildersmod.blueprint.RoomBlueprint.WindowDestination;
+import io.github.zelenusha.buildersmod.blueprint.RectangularRoomBlueprint;
+import io.github.zelenusha.buildersmod.blueprint.RectangularRoomBlueprint.Fixture;
+import io.github.zelenusha.buildersmod.blueprint.RectangularRoomBlueprint.Spec;
+import io.github.zelenusha.buildersmod.blueprint.RectangularRoomBlueprint.Surface;
+import io.github.zelenusha.buildersmod.blueprint.RectangularRoomBlueprint.Wall;
 import io.github.zelenusha.buildersmod.blueprint.SampleRoomBlueprint;
 import io.github.zelenusha.buildersmod.site.ConstructionSite;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -106,6 +112,68 @@ public final class OfferPlacementGameTests {
                         "One covered panoramic tile invalidates the entire opening");
             } finally {
                 original.forEach((pos, state) -> site.setBlock(pos, state, FIXTURE_UPDATE));
+            }
+            return null;
+        });
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void bindsAnEntranceWindowAcrossAnExistingGlazedView(GameTestHelper helper) {
+        ServerLevel site = helper.getLevel().getServer().getLevel(ConstructionSite.SITE_LEVEL);
+        BlockPos sourceAnchor = new BlockPos(700, ConstructionSite.START_FLOOR_Y + 1, 700);
+        Surface stone = Surface.solid(Blocks.STONE);
+        var light = List.of(new Fixture(0, new BlockPos(1, 1, 1), Blocks.TORCH.defaultBlockState()));
+        Spec sourceSpec = new Spec(7, 5, List.of(4), stone, stone, stone, Set.of(Wall.OPPOSITE),
+                List.of(new RectangularRoomBlueprint.Window(0, Wall.OPPOSITE, 2, 3, 1, 1, Blocks.GLASS)),
+                light, List.of(), Optional.empty());
+        RoomBlueprint source = RectangularRoomBlueprint.at(sourceAnchor, Direction.SOUTH, sourceSpec);
+        source = source.withWindows(source.windows().stream()
+                .map(window -> window.withDestination(WindowDestination.STREET)).toList());
+        var exit = source.doors().get(1);
+        Spec targetSpec = new Spec(7, 5, List.of(4), stone, stone, stone, Set.of(Wall.OPPOSITE),
+                List.of(new RectangularRoomBlueprint.Window(0, Wall.ENTRANCE, 2, 3, 1, 1, Blocks.GLASS)),
+                light, List.of(), Optional.empty());
+        RoomBlueprint target = RectangularRoomBlueprint.at(exit.lowerPosition(), exit.outward(), targetSpec);
+        var account = new ContractData.Account();
+        account.rooms.add(order(sourceAnchor, Direction.SOUTH, source));
+        for (var starter : ConstructionSite.STARTER_DOORS) {
+            account.failed.add(new DemolitionWork(order(starter.lower(), starter.outward(),
+                    SampleRoomBlueprint.at(starter.lower(), starter.outward()))));
+        }
+        RoomBlueprint existing = source;
+        var area = new RoomBlueprint.Bounds(source.bounds().min(), target.bounds().max());
+        ContractEvents.withLoadedArea(site, area, () -> {
+            Map<BlockPos, BlockState> originals = new HashMap<>();
+            area.positions().forEach(position -> originals.put(position, site.getBlockState(position)));
+            try {
+                area.positions().forEach(position -> site.setBlock(position, Blocks.AIR.defaultBlockState(), FIXTURE_UPDATE));
+                existing.requirements().forEach((position, requirement) ->
+                        site.setBlock(position, requirement.expectedState(), FIXTURE_UPDATE));
+                var offer = order(exit.lowerPosition(), exit.outward(), target);
+                var bound = OfferFactory.bind(site, account, offer);
+                helper.assertTrue(bound != null && bound.anchor().equals(exit.lowerPosition()),
+                        "An aligned entrance window binds across a reserved exterior tile");
+                helper.assertTrue(bound.blueprint().windows().get(0).destination() == WindowDestination.INTERIOR,
+                        "The generated placement faces the completed room through its existing glass");
+
+                BlockPos pane = target.windows().get(0).opening().min();
+                var occupied = new java.util.ArrayList<>(OfferFactory.occupied(account));
+                occupied.add(new RoomBlueprint.Bounds(pane, pane.above()));
+                helper.assertTrue(OfferFactory.scan(site, target, occupied, 1) == null,
+                        "A real occupied volume cannot use the reserved-view exception");
+                var blocked = new HashMap<>(target.requirements());
+                blocked.put(pane, new RoomBlueprint.Requirement(Blocks.STONE.defaultBlockState(), Criterion.WALLS));
+                var opaque = RoomBlueprint.of(target.bounds(), target.interiorVolumes(), blocked, target.doors(), target.bonus());
+                helper.assertTrue(OfferFactory.scan(site, opaque, OfferFactory.occupied(account), 1) == null,
+                        "An opaque wall cannot consume the existing window's view");
+
+                BlockPos existingPane = existing.windows().get(0).opening().min();
+                site.setBlock(existingPane, Blocks.AIR.defaultBlockState(), FIXTURE_UPDATE);
+                helper.assertTrue(OfferFactory.bind(site, account, offer) == null,
+                        "The reserved tile is blocked when the adjoining real glass is missing");
+            } finally {
+                originals.forEach((position, state) -> site.setBlock(position, state, FIXTURE_UPDATE));
             }
             return null;
         });

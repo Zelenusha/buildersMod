@@ -42,6 +42,20 @@ public class GeneratorRulesGameTests {
     private static final BlockPos ANCHOR = new BlockPos(300, ConstructionSite.START_FLOOR_Y + 1, 300);
 
     @GameTest(template = "empty")
+    public static void canGenerateAGroundStoreyEntranceWindow(GameTestHelper helper) {
+        for (long seed = 0; seed < 32; seed++) {
+            var generated = RoomGenerator.generate(RandomSource.create(seed), 2, ANCHOR, Direction.NORTH,
+                    block -> true, room -> room.spec().windows().stream()
+                            .anyMatch(window -> window.storey() == 0 && window.wall() == Wall.ENTRANCE));
+            if (generated.isPresent()) {
+                helper.succeed();
+                return;
+            }
+        }
+        helper.fail("The generator must retain entrance-window candidates for existing glazed rooms");
+    }
+
+    @GameTest(template = "empty")
     public static void compactRoomIsOfferedWhenWeightedDesignsDoNotFit(GameTestHelper helper) {
         for (long seed = 0; seed < 20; seed++) {
             // Only the smallest footprint of the level fits behind this door.

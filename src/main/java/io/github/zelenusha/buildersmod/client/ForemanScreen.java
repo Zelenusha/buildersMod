@@ -177,8 +177,13 @@ final class ForemanScreen extends Screen {
         }
         boolean paused = active && !panel.pauseReason().isEmpty();
         String state = paused ? " · на паузе" : active || card.incidentId() != null ? " · в работе" : "";
-        graphics.drawString(font, card.title() + " · ур. " + card.level() + state,
-                x, y, 0x8BCCF3, false);
+        String heading = card.title() + " · ур. " + card.level() + state;
+        boolean clipped = font.width(heading) > WIDTH - 24;
+        String shown = clipped ? font.plainSubstrByWidth(heading, WIDTH - 36) + "…" : heading;
+        graphics.drawString(font, shown, x, y, 0x8BCCF3, false);
+        if (clipped && mouseX >= x && mouseX < x + WIDTH - 24 && mouseY >= y && mouseY < y + 10) {
+            graphics.renderTooltip(font, Component.literal(heading), mouseX, mouseY);
+        }
         String header = "Оплата " + card.wage() + " / " + (card.wage() + card.bonus())
                 + (card.remaining() >= 0 ? " · " + ContractClient.days(card.remaining()) : " · без срока");
         graphics.drawString(font, header, x, y + 11, 0xE4E9ED, false);
