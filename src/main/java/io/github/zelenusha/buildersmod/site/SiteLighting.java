@@ -1,6 +1,5 @@
 package io.github.zelenusha.buildersmod.site;
 
-import io.github.zelenusha.buildersmod.contract.ContractData;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -16,18 +15,6 @@ final class SiteLighting {
 
     static void generate(WorldGenLevel level, ChunkPos chunk) {
         forEachFixture(chunk, pos -> level.setBlock(pos, Blocks.SEA_LANTERN.defaultBlockState(), Block.UPDATE_CLIENTS));
-    }
-
-    static void updateNearby(ServerLevel level, ChunkPos center) {
-        SiteLinks links = SiteLinks.get(level.getServer());
-        ContractData contracts = ContractData.get(level.getServer());
-        for (int x = center.x - 1; x <= center.x + 1; x++) {
-            for (int z = center.z - 1; z <= center.z + 1; z++) {
-                if (level.getChunkSource().getChunkNow(x, z) != null) {
-                    retrofit(level, new ChunkPos(x, z), links, contracts::containsSiteWork);
-                }
-            }
-        }
     }
 
     static void retrofit(ServerLevel level, ChunkPos chunk, SiteLinks links, Predicate<BlockPos> reserved) {

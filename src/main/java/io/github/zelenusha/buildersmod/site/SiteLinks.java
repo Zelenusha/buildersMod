@@ -16,6 +16,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 final class SiteLinks extends SavedData {
     private final Map<UUID, PortalLocation> offices = new HashMap<>();
     private final Set<Long> checkedLighting = new HashSet<>();
+    private final Set<Long> checkedFoundation = new HashSet<>();
 
     static SiteLinks get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(SiteLinks::load, SiteLinks::new, "buildersmod_site_links");
@@ -34,6 +35,9 @@ final class SiteLinks extends SavedData {
         for (long chunk : root.getLongArray("CheckedLighting")) {
             links.checkedLighting.add(chunk);
         }
+        for (long chunk : root.getLongArray("CheckedFoundation")) {
+            links.checkedFoundation.add(chunk);
+        }
         return links;
     }
 
@@ -48,6 +52,14 @@ final class SiteLinks extends SavedData {
 
     boolean markLightingChecked(long chunk) {
         if (!checkedLighting.add(chunk)) {
+            return false;
+        }
+        setDirty();
+        return true;
+    }
+
+    boolean markFoundationChecked(long chunk) {
+        if (!checkedFoundation.add(chunk)) {
             return false;
         }
         setDirty();
@@ -75,6 +87,7 @@ final class SiteLinks extends SavedData {
         });
         root.put("Offices", entries);
         root.putLongArray("CheckedLighting", checkedLighting.stream().mapToLong(Long::longValue).toArray());
+        root.putLongArray("CheckedFoundation", checkedFoundation.stream().mapToLong(Long::longValue).toArray());
         return root;
     }
 }

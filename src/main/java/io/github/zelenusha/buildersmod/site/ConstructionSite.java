@@ -3,6 +3,7 @@ package io.github.zelenusha.buildersmod.site;
 import java.util.List;
 import java.util.Set;
 import io.github.zelenusha.buildersmod.BuildersMod;
+import io.github.zelenusha.buildersmod.contract.ContractData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -12,6 +13,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelWriter;
@@ -135,7 +137,7 @@ public final class ConstructionSite {
         }
         ServerLevel source = player.serverLevel();
         if (source.dimension() == SITE_LEVEL && player.tickCount % 20 == 0) {
-            SiteLighting.updateNearby(source, player.chunkPosition());
+            retrofitNearby(source, player.chunkPosition());
         }
         BlockPos contact = player.blockPosition();
         if (!source.getBlockState(contact).is(PORTAL.get())) {
@@ -153,6 +155,20 @@ public final class ConstructionSite {
             }
         } else if (source.dimension() == SITE_LEVEL && RETURN_PORTAL.containsOpening(contact)) {
             travel(player, source.getServer().overworld(), office.arrival(), player.getYRot());
+        }
+    }
+
+    private static void retrofitNearby(ServerLevel level, ChunkPos center) {
+        SiteLinks links = SiteLinks.get(level.getServer());
+        ContractData contracts = ContractData.get(level.getServer());
+        for (int x = center.x - 1; x <= center.x + 1; x++) {
+            for (int z = center.z - 1; z <= center.z + 1; z++) {
+                if (level.getChunkSource().getChunkNow(x, z) != null) {
+                    ChunkPos chunk = new ChunkPos(x, z);
+                    SiteLighting.retrofit(level, chunk, links, contracts::containsSiteWork);
+                    SiteFoundation.retrofit(level, chunk, links);
+                }
+            }
         }
     }
 

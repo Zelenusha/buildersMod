@@ -121,6 +121,37 @@ public class SitePortalGameTests {
         helper.succeed();
     }
 
+    @GameTest(template = "empty")
+    public static void bedrockFoundationRunsUnderTheEditableFirstDeck(GameTestHelper helper) {
+        ServerLevel site = helper.getLevel().getServer().getLevel(ConstructionSite.SITE_LEVEL);
+        BlockPos boundary = new BlockPos(122_191, ConstructionSite.START_FLOOR_Y - 1, 122_191);
+        site.getChunkAt(boundary);
+        site.getChunkAt(boundary.east());
+        helper.assertTrue(site.getBlockState(boundary).is(Blocks.BEDROCK)
+                        && site.getBlockState(boundary.east()).is(Blocks.BEDROCK)
+                        && site.getBlockState(boundary.above()).is(Blocks.STONE),
+                "Bedrock is continuous across chunks and the first construction deck stays on its original level");
+        BlockPos installed = boundary.west();
+        BlockState before = site.getBlockState(installed);
+        try {
+            site.setBlock(boundary, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            site.setBlock(installed, Blocks.COBBLESTONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+            var links = new SiteLinks();
+            long chunk = new ChunkPos(boundary).toLong();
+            links.markLightingChecked(chunk);
+            SiteFoundation.retrofit(site, new ChunkPos(boundary), links);
+            helper.assertTrue(site.getBlockState(boundary).is(Blocks.BEDROCK) && site.getBlockState(installed).is(Blocks.COBBLESTONE)
+                            && site.getBlockState(boundary.above()).is(Blocks.STONE),
+                    "Old chunks gain a floor through empty cells even after the lighting upgrade");
+            helper.assertTrue(links.save(new net.minecraft.nbt.CompoundTag()).getLongArray("CheckedFoundation").length == 1,
+                    "The foundation upgrade has its own save marker");
+        } finally {
+            site.setBlock(boundary, Blocks.BEDROCK.defaultBlockState(), Block.UPDATE_CLIENTS);
+            site.setBlock(installed, before, Block.UPDATE_CLIENTS);
+        }
+        helper.succeed();
+    }
+
     @GameTest(template = "empty", timeoutTicks = 200)
     public static void ownerTravelsThroughBothPortalsWithVanillaDimensionPackets(GameTestHelper helper) {
         var server = helper.getLevel().getServer();

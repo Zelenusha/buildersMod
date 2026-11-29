@@ -32,8 +32,10 @@ final class SiteFrameFeature extends Feature<NoneFeatureConfiguration> {
     public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> context) {
         WorldGenLevel level = context.level();
         BlockPos origin = context.origin();
+        ChunkPos chunk = new ChunkPos(origin);
+        SiteFoundation.fill(level, chunk);
         placeColumns(level, origin);
-        SiteLighting.generate(level, new ChunkPos(origin));
+        SiteLighting.generate(level, chunk);
         if (origin.getX() >= -16 && origin.getX() <= 0 && origin.getZ() >= -16 && origin.getZ() <= 0) {
             placeStarterRoom(level, origin);
         }

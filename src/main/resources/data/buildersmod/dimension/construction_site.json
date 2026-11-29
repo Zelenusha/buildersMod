@@ -8,7 +8,8 @@
       "lakes": false,
       "structure_overrides": [],
       "layers": [
-        {"height": 64, "block": "minecraft:air"},
+        {"height": 63, "block": "minecraft:air"},
+        {"height": 1, "block": "minecraft:bedrock"},
         {"height": 1, "block": "minecraft:stone"},
         {"height": 24, "block": "minecraft:air"},
         {"height": 1, "block": "minecraft:stone"},
